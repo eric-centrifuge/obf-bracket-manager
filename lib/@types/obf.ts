@@ -172,6 +172,7 @@ export enum SetGameResult {
     Lose = "lose",
     Draw = "draw",
     Disqualified = "disqualified",
+    Pending = "pending",
 }
 
 export enum EventState {
