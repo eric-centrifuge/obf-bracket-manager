@@ -92,9 +92,9 @@ export interface Set {
     /** The current [status]{@link SetStatus} for this set. This field is required. */
     status: SetStatus
     /** The final [result]{@link SetGameResult} for entrant 1. */
-    entrant1Result?: SetGameResult
+    entrant1Result: SetGameResult
     /** The final [result]{@link SetGameResult} for entrant 2. */
-    entrant2Result?: SetGameResult
+    entrant2Result: SetGameResult
     /** The score for entrant 1. */
     entrant1Score: number
     /** The score for entrant 2. */
@@ -140,9 +140,9 @@ export interface Game {
     /** The stage this game was played on. */
     stage: string
     /** The [result]{@link SetGameResult} for entrant 1. */
-    entrant1Result?: SetGameResult
+    entrant1Result: SetGameResult
     /** The [result]{@link SetGameResult} for entrant 2. */
-    entrant2Result?: SetGameResult
+    entrant2Result: SetGameResult
     /** An object for storing additional game-related information not covered by the previously mentioned fields. */
     other?: any
 }

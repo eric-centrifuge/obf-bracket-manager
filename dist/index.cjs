@@ -1,28 +1,5 @@
-
-//#region lib/@types/obf.ts
-let SetStatus = /* @__PURE__ */ function(SetStatus$1) {
-	SetStatus$1["Completed"] = "completed";
-	SetStatus$1["Started"] = "started";
-	SetStatus$1["Pending"] = "pending";
-	return SetStatus$1;
-}({});
-let EventState = /* @__PURE__ */ function(EventState$1) {
-	EventState$1["Open"] = "open";
-	EventState$1["Pending"] = "pending";
-	EventState$1["Started"] = "started";
-	EventState$1["Completed"] = "completed";
-	EventState$1["Finalized"] = "finalized";
-	return EventState$1;
-}({});
-let TournamentStructures = /* @__PURE__ */ function(TournamentStructures$1) {
-	TournamentStructures$1["SingleElimination"] = "single elimination";
-	TournamentStructures$1["DoubleElimination"] = "double elimination";
-	TournamentStructures$1["RoundRobin"] = "round robin";
-	return TournamentStructures$1;
-}({});
-
-//#endregion
-//#region lib/classes/BracketSet.ts
+Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+// lib/classes/BracketSet.ts
 /**
 * Main class representing a [set]{@link Set} in a Tournament Bracket.
 * @class BracketSet
@@ -78,7 +55,7 @@ var BracketSet = class {
 	/** Final placement of this set in the tournament (Default: 0). */
 	placement = 0;
 	constructor(props) {
-		const { setId, leftEntrant, rightEntrant, leftSet, rightSet, parentSet, leftUpperBracketSet, rightUpperBracketSet, loserSet, round, type = "winners", status = SetStatus.Pending, placement, numberToWin = 3 } = props;
+		const { setId, leftEntrant, rightEntrant, leftSet, rightSet, parentSet, leftUpperBracketSet, rightUpperBracketSet, loserSet, round, type = "winners", status = "pending", placement, numberToWin = 3 } = props;
 		this.setId = setId;
 		this.leftEntrant = leftEntrant;
 		this.rightEntrant = rightEntrant;
@@ -248,10 +225,7 @@ var BracketSet = class {
 		else this.entrant2Score = score;
 	}
 };
-var BracketSet_default = BracketSet;
-
-//#endregion
-//#region lib/classes/BracketEntrant.ts
+// lib/classes/BracketEntrant.ts
 /**
 * Main class representing an [entrant]{@link Entrant} in a Tournament Bracket.
 * @class BracketEntrant
@@ -291,10 +265,7 @@ var BracketEntrant = class {
 		this.entrantTag = name;
 	}
 };
-var BracketEntrant_default = BracketEntrant;
-
-//#endregion
-//#region lib/classes/BracketEvent.ts
+// lib/classes/BracketEvent.ts
 /**
 * Main class representing a Tournament Bracket.
 * @class BracketEvent
@@ -307,9 +278,9 @@ var BracketEntrant_default = BracketEntrant;
 var BracketEvent = class {
 	entrants = [];
 	sets = [];
-	state = EventState.Pending;
+	state = "pending";
 	roundThreshold;
-	layout = TournamentStructures.SingleElimination;
+	layout = "single elimination";
 	numberOfEntrants = 3;
 	root;
 	extraRoot;
@@ -317,7 +288,7 @@ var BracketEvent = class {
 	lowerBracketRoot;
 	constructor(props) {
 		const { entrants, layout, state, sets, roundThreshold } = props;
-		this.state = state || EventState.Pending;
+		this.state = state || "pending";
 		this.numberOfEntrants = entrants.length;
 		this.layout = layout;
 		this.roundThreshold = Math.abs(roundThreshold ?? 0);
@@ -327,11 +298,11 @@ var BracketEvent = class {
 		this.upperBracketRoot = this.root;
 		if (this.entrants.length > 1) this.assignEntrants(this.entrants);
 		if (this.root) {
-			if (layout.toLowerCase() === TournamentStructures.SingleElimination.toLowerCase()) new Array(this.calculateRounds()).fill(0).map((number, index) => this.getSetsByRound(number + index + 1)).reverse().flat().map((set, index) => {
+			if (layout.toLowerCase() === "single elimination".toLowerCase()) new Array(this.calculateRounds()).fill(0).map((number, index) => this.getSetsByRound(number + index + 1)).reverse().flat().map((set, index) => {
 				set.placement = 2 + index;
 				return set;
 			});
-			else if (layout.toLowerCase() === TournamentStructures.DoubleElimination.toLowerCase()) {
+			else if (layout.toLowerCase() === "double elimination".toLowerCase()) {
 				this.upperBracketRoot = this.attachLowerBracket(this.root);
 				const losersFinals = this.getAllLowerBracketSets().slice(-1)[0];
 				const loserRounds = losersFinals ? losersFinals.round : 0;
@@ -347,7 +318,7 @@ var BracketEvent = class {
 	trimSets(threshold) {
 		if (threshold <= 2) return this.sets.filter((set) => set.round <= 2);
 		const trimmedSets = this.getAllUpperBracketSets().filter((set) => set.round <= threshold);
-		if (this.layout === TournamentStructures.DoubleElimination) {
+		if (this.layout === "double elimination") {
 			const finalSet = trimmedSets.slice(-1)[0];
 			const loserRoundThreshold = finalSet.loserSet ? finalSet.loserSet.round : 0;
 			trimmedSets.push(...this.getAllLowerBracketSets().filter((set) => set.round <= loserRoundThreshold));
@@ -388,7 +359,7 @@ var BracketEvent = class {
 	* @returns - [Bracket entrants]{@link BracketEntrant}
 	* */
 	createEntrants(entrants) {
-		return entrants.map((entrant, index) => new BracketEntrant_default({
+		return entrants.map((entrant, index) => new BracketEntrant({
 			entrantID: entrant.entrantID,
 			initialSeed: entrant.initialSeed || index + 1,
 			entrantTag: entrant.entrantTag,
@@ -441,7 +412,7 @@ var BracketEvent = class {
 	assignEntrants(entrants) {
 		const round1Sets = this.getSetsByRound(1);
 		const round2Sets = this.getSetsByRound(2);
-		if ([TournamentStructures.SingleElimination, TournamentStructures.DoubleElimination].includes(this.layout)) {
+		if (["single elimination", "double elimination"].includes(this.layout)) {
 			const round1Entrants = this.round1Positions();
 			const round1GroupedEntrants = Array(round1Entrants.length / 2).fill(0).map(() => {
 				const entrant1 = round1Entrants.shift();
@@ -454,12 +425,12 @@ var BracketEvent = class {
 					else return false;
 				})];
 			});
-			const byes = round1GroupedEntrants.filter((entrants$1) => entrants$1[0] && !entrants$1[1]).flat().filter((entrant) => entrant);
+			const byes = round1GroupedEntrants.filter((entrants) => entrants[0] && !entrants[1]).flat().filter((entrant) => entrant);
 			const fillRound1 = () => {
-				const round1Entrants$1 = round1GroupedEntrants.filter((entrants$1) => entrants$1[0] && entrants$1[1]).flat();
+				const round1Entrants = round1GroupedEntrants.filter((entrants) => entrants[0] && entrants[1]).flat();
 				round1Sets.forEach((set) => {
-					const entrant1 = round1Entrants$1.shift();
-					const entrant2 = round1Entrants$1.shift();
+					const entrant1 = round1Entrants.shift();
+					const entrant2 = round1Entrants.shift();
 					entrant1 && set.assignEntrant(entrant1);
 					set.assignEntrant(entrant2);
 				});
@@ -472,7 +443,7 @@ var BracketEvent = class {
 				} else if (!set.rightSet && !set.rightEntrant) set.assignRightEntrant(byes.shift());
 				else if (!set.leftSet && !set.leftEntrant) set.assignLeftEntrant(byes.shift());
 			});
-		} else if (this.layout === TournamentStructures.RoundRobin) {
+		} else if (this.layout === "round robin") {
 			const totalRounds = this.calculateRounds();
 			entrants = entrants.sort((a, b) => a.initialSeed - b.initialSeed).slice(0);
 			let rotatingIndex = 0;
@@ -499,7 +470,7 @@ var BracketEvent = class {
 	* @returns - [Bracket sets.]{@link BracketSet}
 	* */
 	createBracketSets(numberOfEntrants = this.numberOfEntrants) {
-		if (numberOfEntrants < 2) return new BracketSet_default({
+		if (numberOfEntrants < 2) return new BracketSet({
 			setId: 0,
 			round: 0
 		});
@@ -514,7 +485,7 @@ var BracketEvent = class {
 				round: currentRound,
 				numberOfEntrants
 			}); index++) {
-				const set = new BracketSet_default({
+				const set = new BracketSet({
 					setId: index + 1 + (lastIndex || 0),
 					round: currentRound
 				});
@@ -590,12 +561,12 @@ var BracketEvent = class {
 	* */
 	attachLowerBracket(winnersFinals) {
 		if (!winnersFinals) return winnersFinals;
-		const grandFinals = new BracketSet_default({
+		const grandFinals = new BracketSet({
 			setId: winnersFinals.setId * 2,
 			type: "winners",
 			round: winnersFinals.round + 1
 		});
-		const grandFinalsReset = new BracketSet_default({
+		const grandFinalsReset = new BracketSet({
 			setId: winnersFinals.setId * 2 + 1,
 			type: "winners",
 			round: winnersFinals.round + 2
@@ -665,7 +636,7 @@ var BracketEvent = class {
 				});
 			} else if (nextRoundSets.length) {
 				if (currentRoundSets.length !== nextRoundSets.length) currentRoundSets.forEach((set) => {
-					const parent = nextRoundSets.find((parent$1) => !parent$1.leftSet || !parent$1.rightSet);
+					const parent = nextRoundSets.find((parent) => !parent.leftSet || !parent.rightSet);
 					if (parent) parent.addSet(set);
 				});
 				else currentRoundSets.forEach((set, index) => {
@@ -709,7 +680,7 @@ var BracketEvent = class {
 					numberOfSets = (firstTimeLosers - firstTimeLosersByes) / 2;
 					surplus = winnersRoundSets.length - numberOfSets * 2;
 					for (let i = 0; i < numberOfSets; i++) {
-						losersSets[setIdIncrement] = new BracketSet_default({
+						losersSets[setIdIncrement] = new BracketSet({
 							setId: setId + setIdIncrement,
 							type: "losers",
 							round
@@ -721,7 +692,7 @@ var BracketEvent = class {
 				case 2:
 					numberOfSets = (firstTimeLosersByes + previousRoundSets.length) / 2;
 					for (let i = 0; i < numberOfSets; i++) {
-						losersSets[setIdIncrement] = new BracketSet_default({
+						losersSets[setIdIncrement] = new BracketSet({
 							setId: setId + setIdIncrement,
 							type: "losers",
 							round
@@ -738,7 +709,7 @@ var BracketEvent = class {
 						surplus = winnersRoundSets.length;
 					} else numberOfSets = previousRoundSets.length / 2;
 					for (let i = 0; i < numberOfSets; i++) {
-						losersSets[setIdIncrement] = new BracketSet_default({
+						losersSets[setIdIncrement] = new BracketSet({
 							setId: setId + setIdIncrement,
 							type: "losers",
 							round
@@ -746,7 +717,6 @@ var BracketEvent = class {
 						this.sets.push(losersSets[setIdIncrement]);
 						setIdIncrement++;
 					}
-					break;
 			}
 			winnersRound++;
 			round++;
@@ -791,8 +761,8 @@ var BracketEvent = class {
 	calculateRounds(size = this.numberOfEntrants) {
 		let rounds = 1;
 		const layout = this.layout;
-		if ([TournamentStructures.SingleElimination, TournamentStructures.DoubleElimination].includes(this.layout)) while (Math.pow(2, rounds) < size) rounds++;
-		if (TournamentStructures.RoundRobin === layout) rounds = this.entrants.length % 2 ? size : size - 1;
+		if (["single elimination", "double elimination"].includes(this.layout)) while (Math.pow(2, rounds) < size) rounds++;
+		if ("round robin" === layout) rounds = this.entrants.length % 2 ? size : size - 1;
 		return rounds;
 	}
 	/**
@@ -804,14 +774,14 @@ var BracketEvent = class {
 	calculateNumberOfSetsByRound = ({ round, numberOfEntrants = this.numberOfEntrants }) => {
 		const layout = this.layout;
 		const previousRoundSets = this.getSetsByRound(round - 1);
-		if ([TournamentStructures.SingleElimination, TournamentStructures.DoubleElimination].includes(this.layout)) {
+		if (["single elimination", "double elimination"].includes(this.layout)) {
 			const byesFromRound1 = this.findHighestPowerOf2(numberOfEntrants) - numberOfEntrants;
 			switch (round) {
 				case 1: return (numberOfEntrants - byesFromRound1) / 2;
 				case 2: return (byesFromRound1 + previousRoundSets.length) / 2;
 				default: return previousRoundSets.length / 2;
 			}
-		} else if (TournamentStructures.RoundRobin === layout) return Math.floor(numberOfEntrants / 2);
+		} else if ("round robin" === layout) return Math.floor(numberOfEntrants / 2);
 		return 0;
 	};
 	/**
@@ -835,9 +805,6 @@ var BracketEvent = class {
 		return Math.log2(x) % 1 === 0;
 	}
 };
-var BracketEvent_default = BracketEvent;
-
-//#endregion
-exports.BracketEntrant = BracketEntrant_default;
-exports.BracketEvent = BracketEvent_default;
-exports.BracketSet = BracketSet_default;
+exports.BracketEntrant = BracketEntrant;
+exports.BracketEvent = BracketEvent;
+exports.BracketSet = BracketSet;

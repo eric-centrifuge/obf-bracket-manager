@@ -1,4 +1,3 @@
-//#region lib/classes/BracketEntrant.d.ts
 /**
  * Main class representing an [entrant]{@link Entrant} in a Tournament Bracket.
  * @class BracketEntrant
@@ -51,9 +50,6 @@ declare class BracketEntrant {
    * */
   assignName(name: string): void;
 }
-//#endregion
-//#region lib/@types/obf.d.ts
-
 /** Represents an entrant in the [tournament]{@link Tournament}. */
 interface Entrant {
   /** A unique ID corresponding to this entrant.
@@ -98,9 +94,9 @@ interface Set {
   /** The current [status]{@link SetStatus} for this set. This field is required. */
   status: SetStatus;
   /** The final [result]{@link SetGameResult} for entrant 1. */
-  entrant1Result?: SetGameResult;
+  entrant1Result: SetGameResult;
   /** The final [result]{@link SetGameResult} for entrant 2. */
-  entrant2Result?: SetGameResult;
+  entrant2Result: SetGameResult;
   /** The score for entrant 1. */
   entrant1Score: number;
   /** The score for entrant 2. */
@@ -145,30 +141,29 @@ interface Game {
   /** The stage this game was played on. */
   stage: string;
   /** The [result]{@link SetGameResult} for entrant 1. */
-  entrant1Result?: SetGameResult;
+  entrant1Result: SetGameResult;
   /** The [result]{@link SetGameResult} for entrant 2. */
-  entrant2Result?: SetGameResult;
+  entrant2Result: SetGameResult;
   /** An object for storing additional game-related information not covered by the previously mentioned fields. */
   other?: any;
 }
 declare enum SetStatus {
   Completed = "completed",
   Started = "started",
-  Pending = "pending",
+  Pending = "pending"
 }
 declare enum SetGameResult {
   Win = "win",
   Lose = "lose",
   Draw = "draw",
   Disqualified = "disqualified",
+  Pending = "pending"
 }
 declare enum TournamentStructures {
   SingleElimination = "single elimination",
   DoubleElimination = "double elimination",
-  RoundRobin = "round robin",
+  RoundRobin = "round robin"
 }
-//#endregion
-//#region lib/classes/BracketSet.d.ts
 /**
  * Main class representing a [set]{@link Set} in a Tournament Bracket.
  * @class BracketSet
@@ -330,8 +325,6 @@ declare class BracketSet {
    * */
   updateScore(isP1: boolean, score: number): void;
 }
-//#endregion
-//#region lib/classes/BracketEvent.d.ts
 /**
  * Main class representing a Tournament Bracket.
  * @class BracketEvent
@@ -400,10 +393,7 @@ declare class BracketEvent {
    * @param currentRoundSets - [Bracket sets]{@link BracketSet} for the current round
    * @param previousRoundSets - [Bracket sets]{@link BracketSet} for the previous round
    * */
-  linkBracketSets({
-    currentRoundSets,
-    previousRoundSets
-  }: {
+  linkBracketSets({ currentRoundSets, previousRoundSets }: {
     currentRoundSets: BracketSet[];
     previousRoundSets: BracketSet[];
   }): void;
@@ -464,10 +454,7 @@ declare class BracketEvent {
    * @param round The round number to calculate sets for.
    * @param size The number of entrants in the bracket.
    */
-  calculateNumberOfSetsByRound: ({
-    round,
-    numberOfEntrants
-  }: {
+  calculateNumberOfSetsByRound: ({ round, numberOfEntrants }: {
     round: number;
     numberOfEntrants: number;
   }) => number;
@@ -484,5 +471,4 @@ declare class BracketEvent {
    * */
   isPowerOf2(x: number): boolean;
 }
-//#endregion
 export { BracketEntrant, BracketEvent, BracketSet };
