@@ -4,7 +4,8 @@
   "description": "A JavaScript utility for managing brackets using the Open Bracket Format.",
   "types": "obf.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "build": "tsdown --format cjs,esm",
     "watch": "tsdown --watch --format cjs,esm"
   },
@@ -28,6 +29,8 @@
   },
   "homepage": "https://github.com/eric-centrifuge/obf-bracket-manager/tree/master#readme",
   "devDependencies": {
-    "tsdown": "^0.23.7"
+    "ajv": "^8.20.0",
+    "tsdown": "^0.23.7",
+    "vitest": "^5.1.2"
   }
 }
