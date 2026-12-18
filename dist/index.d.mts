@@ -58,8 +58,9 @@ interface Entrant {
   entrantID: string;
   /** A unique name associated with this entrant. */
   entrantTag: string;
-  /** A weighted number representing the initial seeding of this entrant (lower seeds are at the top). */
-  initialSeed: number;
+  /** A weighted number representing the initial seeding of this entrant (lower seeds are at the top).
+   * Optional. Omitted seeds are assigned deterministically by the bracket generator. */
+  initialSeed?: number;
   /** The final placement for this entrant (only used after an event is completed). */
   finalPlacement?: number;
   /** List of personal data about players corresponding to this entrant (e.g., legal name, country, etc.).
@@ -156,7 +157,8 @@ declare enum SetGameResult {
   Win = "win",
   Lose = "lose",
   Draw = "draw",
-  Disqualified = "disqualified",
+  /** Open Bracket Format spells disqualification as "dq". */
+  Disqualified = "dq",
   Pending = "pending"
 }
 declare enum TournamentStructures {
@@ -367,6 +369,11 @@ declare class BracketEvent {
    * @returns - [Bracket entrants]{@link BracketEntrant}
    * */
   createEntrants(entrants: Entrant[]): BracketEntrant[];
+  /** Layout normalized with trim + lowercase, including values assigned after construction. */
+  canonicalLayout(): TournamentStructures;
+  private isElimination;
+  private isDoubleElimination;
+  private isRoundRobin;
   /**
    * Export [bracket sets.]{@link BracketSet} as [sets]{@link Set}.
    * @returns - [OBF sets]{@link Set}
@@ -470,5 +477,9 @@ declare class BracketEvent {
    * @returns True if the number is a power of 2, false otherwise.
    * */
   isPowerOf2(x: number): boolean;
+}
+/** Thrown when bracket inputs cannot produce a deterministic, valid bracket. */
+export declare class BracketValidationError extends Error {
+  constructor(message: string);
 }
 export { BracketEntrant, BracketEvent, BracketSet };
