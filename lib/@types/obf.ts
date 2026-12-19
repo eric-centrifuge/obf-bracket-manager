@@ -172,7 +172,6 @@ export enum SetGameResult {
     Win = "win",
     Lose = "lose",
     Draw = "draw",
-    /** Open Bracket Format spells disqualification as "dq". */
     Disqualified = "dq",
     Pending = "pending",
 }
