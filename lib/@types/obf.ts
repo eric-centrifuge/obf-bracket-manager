@@ -54,8 +54,9 @@ export interface Entrant {
     entrantID: string
     /** A unique name associated with this entrant. */
     entrantTag: string
-    /** A weighted number representing the initial seeding of this entrant (lower seeds are at the top). */
-    initialSeed: number
+    /** A weighted number representing the initial seeding of this entrant (lower seeds are at the top).
+     * Optional. Omitted seeds are assigned deterministically by the bracket generator. */
+    initialSeed?: number
     /** The final placement for this entrant (only used after an event is completed). */
     finalPlacement?: number
     /** List of personal data about players corresponding to this entrant (e.g., legal name, country, etc.).
@@ -171,7 +172,7 @@ export enum SetGameResult {
     Win = "win",
     Lose = "lose",
     Draw = "draw",
-    Disqualified = "disqualified",
+    Disqualified = "dq",
     Pending = "pending",
 }
 

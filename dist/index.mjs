@@ -1,3 +1,10 @@
+// lib/@types/obf.ts
+let TournamentStructures = /* @__PURE__ */ function(TournamentStructures) {
+	TournamentStructures["SingleElimination"] = "single elimination";
+	TournamentStructures["DoubleElimination"] = "double elimination";
+	TournamentStructures["RoundRobin"] = "round robin";
+	return TournamentStructures;
+}({});
 // lib/classes/BracketSet.ts
 /**
 * Main class representing a [set]{@link Set} in a Tournament Bracket.
@@ -264,6 +271,72 @@ var BracketEntrant = class {
 		this.entrantTag = name;
 	}
 };
+// lib/validation.ts
+/** Thrown when bracket inputs cannot produce a deterministic, valid bracket. */
+var BracketValidationError = class extends Error {
+	constructor(message) {
+		super(message);
+		this.name = "BracketValidationError";
+	}
+};
+const CANONICAL_LAYOUTS = new Set(Object.values(TournamentStructures));
+/**
+* Trim and lowercase a layout string and require it to be a supported structure.
+* "Single Elimination", "DOUBLE ELIMINATION", and "  Round Robin  " all collapse
+* to the same canonical values the generator compares against.
+*/
+function normalizeLayout(layout) {
+	if (typeof layout !== "string") throw new BracketValidationError(`Invalid layout: expected a string, received ${layout === null ? "null" : typeof layout}.`);
+	const normalized = layout.trim().toLowerCase();
+	if (!CANONICAL_LAYOUTS.has(normalized)) throw new BracketValidationError(`Invalid layout "${layout}". Expected one of: ${Object.values(TournamentStructures).join(", ")}.`);
+	return normalized;
+}
+/**
+* Validate entrant identity and seeds, then fill any missing seeds.
+*
+* Missing seeds (`undefined` or `null`) receive the lowest unused integers in
+* `1..n`, walking the entrants in input order. Explicit seeds must already be
+* unique integers in that range. The result is always a permutation of `1..n`,
+* so no entrant is dropped or placed twice.
+*/
+function assignUniqueSeeds(entrants) {
+	if (!Array.isArray(entrants)) throw new BracketValidationError("Entrants must be an array.");
+	if (entrants.length < 2) throw new BracketValidationError(`A bracket requires at least 2 entrants; received ${entrants.length}.`);
+	const count = entrants.length;
+	const seenIds = /* @__PURE__ */ new Set();
+	const explicitSeeds = /* @__PURE__ */ new Map();
+	const missing = [];
+	entrants.forEach((entrant, index) => {
+		if (!entrant || typeof entrant !== "object") throw new BracketValidationError(`Entrant at index ${index} must be an object.`);
+		const id = entrant.entrantID;
+		if (typeof id !== "string" || id.length === 0) throw new BracketValidationError(`Entrant at index ${index} must have a non-empty entrantID.`);
+		if (seenIds.has(id)) throw new BracketValidationError(`Duplicate entrant ID "${id}". Entrant IDs must be unique.`);
+		seenIds.add(id);
+		const seed = entrant.initialSeed;
+		if (seed === void 0 || seed === null) {
+			missing.push(entrant);
+			return;
+		}
+		if (typeof seed !== "number" || !Number.isInteger(seed) || seed < 1 || seed > count) throw new BracketValidationError(`Entrant "${id}" has invalid seed ${String(seed)}. Seeds must be integers from 1 to ${count}.`);
+		const existingId = explicitSeeds.get(seed);
+		if (existingId !== void 0) throw new BracketValidationError(`Duplicate seed ${seed}: entrants "${existingId}" and "${id}" cannot share a seed.`);
+		explicitSeeds.set(seed, id);
+	});
+	const assigned = /* @__PURE__ */ new Map();
+	for (const [seed, id] of explicitSeeds) assigned.set(id, seed);
+	const used = new Set(explicitSeeds.keys());
+	let nextSeed = 1;
+	for (const entrant of missing) {
+		while (used.has(nextSeed)) nextSeed++;
+		assigned.set(entrant.entrantID, nextSeed);
+		used.add(nextSeed);
+		nextSeed++;
+	}
+	return entrants.map((entrant) => ({
+		entrant,
+		seed: assigned.get(entrant.entrantID)
+	}));
+}
 // lib/classes/BracketEvent.ts
 /**
 * Main class representing a Tournament Bracket.
@@ -288,20 +361,20 @@ var BracketEvent = class {
 	constructor(props) {
 		const { entrants, layout, state, sets, roundThreshold } = props;
 		this.state = state || "pending";
-		this.numberOfEntrants = entrants.length;
-		this.layout = layout;
+		this.layout = normalizeLayout(layout);
 		this.roundThreshold = Math.abs(roundThreshold ?? 0);
 		this.entrants = this.createEntrants(entrants);
+		this.numberOfEntrants = this.entrants.length;
 		this.sets = [];
 		this.root = this.createBracketSets();
 		this.upperBracketRoot = this.root;
 		if (this.entrants.length > 1) this.assignEntrants(this.entrants);
 		if (this.root) {
-			if (layout.toLowerCase() === "single elimination".toLowerCase()) new Array(this.calculateRounds()).fill(0).map((number, index) => this.getSetsByRound(number + index + 1)).reverse().flat().map((set, index) => {
+			if (this.canonicalLayout() === "single elimination") new Array(this.calculateRounds()).fill(0).map((number, index) => this.getSetsByRound(number + index + 1)).reverse().flat().map((set, index) => {
 				set.placement = 2 + index;
 				return set;
 			});
-			else if (layout.toLowerCase() === "double elimination".toLowerCase()) {
+			else if (this.canonicalLayout() === "double elimination") {
 				this.upperBracketRoot = this.attachLowerBracket(this.root);
 				const losersFinals = this.getAllLowerBracketSets().slice(-1)[0];
 				const loserRounds = losersFinals ? losersFinals.round : 0;
@@ -317,7 +390,7 @@ var BracketEvent = class {
 	trimSets(threshold) {
 		if (threshold <= 2) return this.sets.filter((set) => set.round <= 2);
 		const trimmedSets = this.getAllUpperBracketSets().filter((set) => set.round <= threshold);
-		if (this.layout === "double elimination") {
+		if (this.isDoubleElimination()) {
 			const finalSet = trimmedSets.slice(-1)[0];
 			const loserRoundThreshold = finalSet.loserSet ? finalSet.loserSet.round : 0;
 			trimmedSets.push(...this.getAllLowerBracketSets().filter((set) => set.round <= loserRoundThreshold));
@@ -358,12 +431,26 @@ var BracketEvent = class {
 	* @returns - [Bracket entrants]{@link BracketEntrant}
 	* */
 	createEntrants(entrants) {
-		return entrants.map((entrant, index) => new BracketEntrant({
+		return assignUniqueSeeds(entrants).map(({ entrant, seed }) => new BracketEntrant({
 			entrantID: entrant.entrantID,
-			initialSeed: entrant.initialSeed || index + 1,
+			initialSeed: seed,
 			entrantTag: entrant.entrantTag,
 			other: { ...entrant.other }
 		}));
+	}
+	/** Layout normalized with trim + lowercase, including values assigned after construction. */
+	canonicalLayout() {
+		return normalizeLayout(this.layout);
+	}
+	isElimination() {
+		const layout = this.canonicalLayout();
+		return layout === "single elimination" || layout === "double elimination";
+	}
+	isDoubleElimination() {
+		return this.canonicalLayout() === "double elimination";
+	}
+	isRoundRobin() {
+		return this.canonicalLayout() === "round robin";
 	}
 	/**
 	* Export [bracket sets.]{@link BracketSet} as [sets]{@link Set}.
@@ -377,7 +464,7 @@ var BracketEvent = class {
 				status,
 				phaseID: ``,
 				roundID: `${type === "winners" ? round : -round}`,
-				setFormat: `${this.layout}`,
+				setFormat: `${this.canonicalLayout()}`,
 				entrant1ID: leftEntrant ? leftEntrant.entrantID : void 0,
 				entrant2ID: rightEntrant ? rightEntrant.entrantID : void 0,
 				entrant1Result,
@@ -411,7 +498,7 @@ var BracketEvent = class {
 	assignEntrants(entrants) {
 		const round1Sets = this.getSetsByRound(1);
 		const round2Sets = this.getSetsByRound(2);
-		if (["single elimination", "double elimination"].includes(this.layout)) {
+		if (this.isElimination()) {
 			const round1Entrants = this.round1Positions();
 			const round1GroupedEntrants = Array(round1Entrants.length / 2).fill(0).map(() => {
 				const entrant1 = round1Entrants.shift();
@@ -442,13 +529,20 @@ var BracketEvent = class {
 				} else if (!set.rightSet && !set.rightEntrant) set.assignRightEntrant(byes.shift());
 				else if (!set.leftSet && !set.leftEntrant) set.assignLeftEntrant(byes.shift());
 			});
-		} else if (this.layout === "round robin") {
+		} else if (this.isRoundRobin()) {
 			const totalRounds = this.calculateRounds();
 			entrants = entrants.sort((a, b) => a.initialSeed - b.initialSeed).slice(0);
 			let rotatingIndex = 0;
 			if (this.entrants.length % 2) entrants.push(void 0);
+			const setsByRound = /* @__PURE__ */ new Map();
+			for (const set of this.sets) {
+				if (set.type !== "winners") continue;
+				const bucket = setsByRound.get(set.round);
+				if (bucket) bucket.push(set);
+				else setsByRound.set(set.round, [set]);
+			}
 			for (let round = 1; round <= totalRounds; round++) {
-				const roundSets = this.getSetsByRound(round);
+				const roundSets = (setsByRound.get(round) ?? []).slice();
 				new Array(entrants.length / 2).fill(0).map((value, index) => [entrants[index], entrants[entrants.length - 1 - index]]).forEach(([entrant1, entrant2]) => {
 					if (entrant1 && entrant2) {
 						const set = roundSets.shift();
@@ -492,7 +586,7 @@ var BracketEvent = class {
 				this.sets.push(set);
 			}
 			if (previousRoundSets.length) {
-				if (["single elimination", "double elimination"].includes(this.layout)) this.linkBracketSets({
+				if (this.isElimination()) this.linkBracketSets({
 					currentRoundSets,
 					previousRoundSets
 				});
@@ -571,20 +665,29 @@ var BracketEvent = class {
 			round: winnersFinals.round + 2
 		});
 		this.sets.push(grandFinals, grandFinalsReset);
-		this.lowerBracketRoot = this.createLosersBracketSets(winnersFinals);
-		this.upperBracketRoot = grandFinals;
-		if (this.numberOfEntrants > 2) {
-			winnersFinals.assignLowerBracketSet(this.lowerBracketRoot);
+		if (this.numberOfEntrants === 2) {
 			grandFinals.addLeftSet(winnersFinals);
 			winnersFinals.assignParentSet(grandFinals);
-			grandFinals.addRightSet(this.lowerBracketRoot);
-			this.lowerBracketRoot.assignParentSet(grandFinals);
+			winnersFinals.assignLowerBracketSet(grandFinals);
 			grandFinals.assignLowerBracketSet(grandFinalsReset);
 			this.root = grandFinals;
 			this.extraRoot = grandFinalsReset;
 			grandFinalsReset.addSet(grandFinals);
 			grandFinals.assignParentSet(grandFinalsReset);
+			return grandFinalsReset;
 		}
+		this.lowerBracketRoot = this.createLosersBracketSets(winnersFinals);
+		this.upperBracketRoot = grandFinals;
+		winnersFinals.assignLowerBracketSet(this.lowerBracketRoot);
+		grandFinals.addLeftSet(winnersFinals);
+		winnersFinals.assignParentSet(grandFinals);
+		grandFinals.addRightSet(this.lowerBracketRoot);
+		this.lowerBracketRoot.assignParentSet(grandFinals);
+		grandFinals.assignLowerBracketSet(grandFinalsReset);
+		this.root = grandFinals;
+		this.extraRoot = grandFinalsReset;
+		grandFinalsReset.addSet(grandFinals);
+		grandFinals.assignParentSet(grandFinalsReset);
 		return grandFinalsReset;
 	}
 	/**
@@ -728,7 +831,17 @@ var BracketEvent = class {
 	* @returns - Array of [bracket sets]{@link BracketSet} from the upper bracket.
 	* */
 	getAllUpperBracketSets() {
-		return [this.sets.filter((set) => set.type === "winners"), this.upperBracketRoot || this.root].flat();
+		const winners = this.sets.filter((set) => set.type === "winners");
+		const seen = /* @__PURE__ */ new Set();
+		const unique = [];
+		for (const set of winners) {
+			if (seen.has(set)) continue;
+			seen.add(set);
+			unique.push(set);
+		}
+		const root = this.upperBracketRoot || this.root;
+		if (root && !seen.has(root)) unique.push(root);
+		return unique;
 	}
 	/**
 	* Get all [bracket sets]{@link BracketSet} from the lower bracket.
@@ -759,9 +872,8 @@ var BracketEvent = class {
 	* */
 	calculateRounds(size = this.numberOfEntrants) {
 		let rounds = 1;
-		const layout = this.layout;
-		if (["single elimination", "double elimination"].includes(this.layout)) while (Math.pow(2, rounds) < size) rounds++;
-		if ("round robin" === layout) rounds = this.entrants.length % 2 ? size : size - 1;
+		if (this.isElimination()) while (Math.pow(2, rounds) < size) rounds++;
+		if (this.isRoundRobin()) rounds = this.entrants.length % 2 ? size : size - 1;
 		return rounds;
 	}
 	/**
@@ -771,16 +883,15 @@ var BracketEvent = class {
 	* @param size The number of entrants in the bracket.
 	*/
 	calculateNumberOfSetsByRound = ({ round, numberOfEntrants = this.numberOfEntrants }) => {
-		const layout = this.layout;
-		const previousRoundSets = this.getSetsByRound(round - 1);
-		if (["single elimination", "double elimination"].includes(this.layout)) {
+		if (this.isElimination()) {
+			const previousRoundSets = this.getSetsByRound(round - 1);
 			const byesFromRound1 = this.findHighestPowerOf2(numberOfEntrants) - numberOfEntrants;
 			switch (round) {
 				case 1: return (numberOfEntrants - byesFromRound1) / 2;
 				case 2: return (byesFromRound1 + previousRoundSets.length) / 2;
 				default: return previousRoundSets.length / 2;
 			}
-		} else if ("round robin" === layout) return Math.floor(numberOfEntrants / 2);
+		} else if (this.isRoundRobin()) return Math.floor(numberOfEntrants / 2);
 		return 0;
 	};
 	/**
@@ -804,4 +915,4 @@ var BracketEvent = class {
 		return Math.log2(x) % 1 === 0;
 	}
 };
-export { BracketEntrant, BracketEvent, BracketSet };
+export { BracketEntrant, BracketEvent, BracketSet, BracketValidationError };
